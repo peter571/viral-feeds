@@ -1,7 +1,9 @@
+import { useAuthActions } from "@convex-dev/auth/react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +21,7 @@ const GRAY_ICON = "#9ca3af";
 
 export function ChangePasswordScreen() {
   const router = useRouter();
+  const { email } = useLocalSearchParams<{ email?: string }>();
   const insets = useSafeAreaInsets();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -26,14 +29,33 @@ export function ChangePasswordScreen() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const { signIn } = useAuthActions();
 
-  const handleSubmit = () => {
+  console.log("email::", email);
+
+  const handleSubmit = async () => {
     if (newPassword !== confirmPassword) return;
-    router.back();
+    try {
+      const result = await signIn("password", {
+        ...(email && { email }),
+        newPassword,
+        flow: "reset-verification",
+      });
+      console.log("result", result);
+      //router.push("/verify-reset-code");
+    } catch (error) {
+      console.error("Failed to reset password", error);
+      Alert.alert("Error", "Failed to reset password. Please try again.");
+    }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       <View style={styles.topBar}>
         <Pressable
           style={styles.backBtn}
@@ -79,7 +101,9 @@ export function ChangePasswordScreen() {
               <Pressable
                 onPress={() => setShowCurrent(!showCurrent)}
                 accessibilityRole="button"
-                accessibilityLabel={showCurrent ? "Hide password" : "Show password"}
+                accessibilityLabel={
+                  showCurrent ? "Hide password" : "Show password"
+                }
               >
                 <MaterialIcons
                   name={showCurrent ? "visibility" : "visibility-off"}
@@ -139,7 +163,9 @@ export function ChangePasswordScreen() {
               <Pressable
                 onPress={() => setShowConfirm(!showConfirm)}
                 accessibilityRole="button"
-                accessibilityLabel={showConfirm ? "Hide password" : "Show password"}
+                accessibilityLabel={
+                  showConfirm ? "Hide password" : "Show password"
+                }
               >
                 <MaterialIcons
                   name={showConfirm ? "visibility" : "visibility-off"}

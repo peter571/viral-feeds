@@ -62,9 +62,7 @@ export const recordVote = mutation({
     if (args.userId) {
       const user = await ctx.db.get(args.userId);
       if (user) {
-        await ctx.db.patch(args.userId, {
-          totalVotes: user.totalVotes + 1,
-        });
+        await ctx.db.patch(args.userId, {});
       }
     }
 

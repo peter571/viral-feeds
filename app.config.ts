@@ -41,6 +41,7 @@ const config: ExpoConfig = {
         },
       },
     ],
+    "expo-secure-store",
   ],
   experiments: {
     typedRoutes: true,

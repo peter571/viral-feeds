@@ -1,7 +1,10 @@
+import { useAuthActions } from "@convex-dev/auth/react";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,14 +28,38 @@ export function VerifyResetCodeScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const { signIn } = useAuthActions();
+  const { email } = useLocalSearchParams<{ email?: string }>();
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (newPassword !== confirmPassword) return;
-    router.replace("/email-login");
+    setIsLoading(true);
+    try {
+      const result = await signIn("password", {
+        ...(email && { email }),
+        password: newPassword,
+        newPassword,
+        code,
+        flow: "reset-verification",
+      });
+      console.log("result", result);
+      router.replace("/email-login");
+    } catch (error) {
+      console.error("Failed to reset password", error);
+      Alert.alert("Error", "Failed to reset password. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       <View style={styles.topBar}>
         <Pressable
           style={styles.backBtn}
@@ -56,7 +83,8 @@ export function VerifyResetCodeScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.subtitle}>
-            Enter the verification code sent to your email and create a new password.
+            Enter the verification code sent to your email and create a new
+            password.
           </Text>
         </View>
 
@@ -98,7 +126,9 @@ export function VerifyResetCodeScreen() {
               <Pressable
                 onPress={() => setShowNewPassword(!showNewPassword)}
                 accessibilityRole="button"
-                accessibilityLabel={showNewPassword ? "Hide password" : "Show password"}
+                accessibilityLabel={
+                  showNewPassword ? "Hide password" : "Show password"
+                }
               >
                 <MaterialIcons
                   name={showNewPassword ? "visibility" : "visibility-off"}
@@ -128,7 +158,9 @@ export function VerifyResetCodeScreen() {
               <Pressable
                 onPress={() => setShowConfirmPassword(!showConfirmPassword)}
                 accessibilityRole="button"
-                accessibilityLabel={showConfirmPassword ? "Hide password" : "Show password"}
+                accessibilityLabel={
+                  showConfirmPassword ? "Hide password" : "Show password"
+                }
               >
                 <MaterialIcons
                   name={showConfirmPassword ? "visibility" : "visibility-off"}
@@ -144,13 +176,21 @@ export function VerifyResetCodeScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.submitButton,
-              pressed && styles.submitButtonPressed,
+              pressed && !isLoading && styles.submitButtonPressed,
+              isLoading && styles.submitButtonDisabled,
             ]}
             onPress={handleSubmit}
+            disabled={isLoading}
             accessibilityRole="button"
-            accessibilityLabel="Reset password"
+            accessibilityLabel={
+              isLoading ? "Resetting password" : "Reset password"
+            }
           >
-            <Text style={styles.submitButtonText}>Reset Password</Text>
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.submitButtonText}>Reset Password</Text>
+            )}
           </Pressable>
         </View>
       </ScrollView>
@@ -257,6 +297,9 @@ const styles = StyleSheet.create({
   submitButtonPressed: {
     opacity: 0.9,
     transform: [{ scale: 0.98 }],
+  },
+  submitButtonDisabled: {
+    opacity: 0.7,
   },
   submitButtonText: {
     fontSize: 16,

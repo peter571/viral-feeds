@@ -1,8 +1,20 @@
-import { MaterialIcons } from "@expo/vector-icons";
-import { Image } from "expo-image";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { AntDesign, MaterialIcons } from "@expo/vector-icons";
+import { makeRedirectUri } from "expo-auth-session";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { openAuthSessionAsync } from "expo-web-browser";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+const redirectTo = makeRedirectUri();
 
 const PRIMARY = "#137fec";
 const BG_DARK = "#101922";
@@ -13,13 +25,40 @@ const GOOGLE_LOGO_URI =
 export function SignUpScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { signIn } = useAuthActions();
 
-  const handleAppleSignIn = () => {
-    console.log("Apple sign in");
+  const handleAppleSignIn = async () => {
+    try {
+      const { redirect } = await signIn("apple", { redirectTo });
+      if (Platform.OS === "web") {
+        return;
+      }
+      const result = await openAuthSessionAsync(
+        redirect!.toString(),
+        redirectTo,
+      );
+      if (result.type === "success") {
+        const { url } = result;
+        const code = new URL(url).searchParams.get("code")!;
+        await signIn("apple", { code });
+      }
+    } catch (error) {
+      console.error("Failed to sign in with Apple", error);
+      Alert.alert("Error", "Failed to sign in with Apple. Please try again.");
+    }
   };
 
-  const handleGoogleSignIn = () => {
-    console.log("Google sign in");
+  const handleGoogleSignIn = async () => {
+    const { redirect } = await signIn("google", { redirectTo });
+    if (Platform.OS === "web") {
+      return;
+    }
+    const result = await openAuthSessionAsync(redirect!.toString(), redirectTo);
+    if (result.type === "success") {
+      const { url } = result;
+      const code = new URL(url).searchParams.get("code")!;
+      await signIn("google", { code });
+    }
   };
 
   const handleEmailSignIn = () => {
@@ -27,9 +66,9 @@ export function SignUpScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <Pressable
-        style={[styles.closeButton, { top: insets.top + 12 }]}
+        style={[styles.closeButton]}
         onPress={() => router.back()}
         accessibilityRole="button"
         accessibilityLabel="Close"
@@ -49,9 +88,12 @@ export function SignUpScreen() {
 
         <View style={styles.mainContent}>
           <View style={styles.textSection}>
-            <Text style={styles.heading}>Save your stats and track your history</Text>
+            <Text style={styles.heading}>
+              Save your stats and track your history
+            </Text>
             <Text style={styles.description}>
-              Join the majority and compare your opinions with the world in real-time.
+              Join the majority and compare your opinions with the world in
+              real-time.
             </Text>
           </View>
 
@@ -66,6 +108,7 @@ export function SignUpScreen() {
               accessibilityRole="button"
               accessibilityLabel="Continue with Apple"
             >
+              <MaterialIcons name="apple" size={24} color="black" />
               <Text style={styles.appleButtonText}>Continue with Apple</Text>
             </Pressable>
 
@@ -79,12 +122,7 @@ export function SignUpScreen() {
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
             >
-              <Image
-                source={{ uri: GOOGLE_LOGO_URI }}
-                style={styles.googleLogo}
-                contentFit="contain"
-                accessibilityLabel="Google logo"
-              />
+              <AntDesign name="google" size={24} color="#fff" />
               <Text style={styles.googleButtonText}>Continue with Google</Text>
             </Pressable>
 
@@ -116,7 +154,6 @@ export function SignUpScreen() {
             <Text style={styles.footerLink}>Terms of Service</Text> and{" "}
             <Text style={styles.footerLink}>Privacy Policy</Text>
           </Text>
-          <View style={styles.progressBar} />
         </View>
       </ScrollView>
     </View>
@@ -229,19 +266,16 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "PlusJakartaSans_700Bold",
     color: "#000",
-    flex: 1,
   },
   googleButtonText: {
     fontSize: 16,
     fontFamily: "PlusJakartaSans_700Bold",
     color: "#fff",
-    flex: 1,
   },
   emailButtonText: {
     fontSize: 16,
     fontFamily: "PlusJakartaSans_700Bold",
     color: "#fff",
-    flex: 1,
   },
   googleLogo: {
     width: 20,

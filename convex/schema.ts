@@ -1,27 +1,9 @@
+import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
-  users: defineTable({
-    email: v.optional(v.string()),
-    authProvider: v.union(
-      v.literal("email"),
-      v.literal("apple"),
-      v.literal("google"),
-    ),
-    authId: v.string(),
-    username: v.optional(v.string()),
-    isActive: v.boolean(),
-    lastLoginAt: v.optional(v.number()), // timestamp
-    totalVotes: v.number(),
-    profileCompleted: v.boolean(),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_email", ["email"])
-    .index("by_authId", ["authProvider", "authId"])
-    .index("by_created", ["createdAt"]),
-
+  ...authTables,
   choices: defineTable({
     optionA: v.string(),
     optionB: v.string(),

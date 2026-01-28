@@ -1,7 +1,9 @@
+import { useAuthActions } from "@convex-dev/auth/react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,15 +25,37 @@ export function EmailLoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [step, setStep] = useState<"signUp" | "signIn">("signIn");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { signIn } = useAuthActions();
 
-  const handleLogin = () => {
-    console.log("Login with email:", email);
+  const handleSubmit = async () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const result = await signIn("password", { email, password, flow: step });
+      console.log("result", result);
+    } catch (error) {
+      console.error(error);
+      Alert.alert(
+        "Error",
+        step === "signIn"
+          ? "Invalid email or password"
+          : "Failed to create account. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <Pressable
-        style={[styles.closeButton, { top: insets.top + 12 }]}
+        style={[styles.closeButton]}
         onPress={() => router.back()}
         accessibilityRole="button"
         accessibilityLabel="Close"
@@ -48,8 +72,14 @@ export function EmailLoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Sign In</Text>
-          <Text style={styles.subtitle}>Enter your email and password to continue</Text>
+          <Text style={styles.title}>
+            {step === "signIn" ? "Sign In" : "Sign Up"}
+          </Text>
+          <Text style={styles.subtitle}>
+            {step === "signIn"
+              ? "Enter your email and password to continue"
+              : "Create an account to get started"}
+          </Text>
         </View>
 
         <View style={styles.section}>
@@ -89,7 +119,9 @@ export function EmailLoginScreen() {
               <Pressable
                 onPress={() => setShowPassword(!showPassword)}
                 accessibilityRole="button"
-                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                accessibilityLabel={
+                  showPassword ? "Hide password" : "Show password"
+                }
               >
                 <MaterialIcons
                   name={showPassword ? "visibility" : "visibility-off"}
@@ -101,28 +133,55 @@ export function EmailLoginScreen() {
           </View>
         </View>
 
-        <Pressable
-          style={styles.forgotPasswordLink}
-          onPress={() => router.push("/reset-password")}
-          accessibilityRole="button"
-          accessibilityLabel="Forgot password"
-        >
-          <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-        </Pressable>
+        {step === "signIn" && (
+          <Pressable
+            style={styles.forgotPasswordLink}
+            onPress={() => router.push("/reset-password")}
+            accessibilityRole="button"
+            accessibilityLabel="Forgot password"
+          >
+            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+          </Pressable>
+        )}
 
         <View style={styles.buttonSection}>
           <Pressable
             style={({ pressed }) => [
               styles.loginButton,
-              pressed && styles.loginButtonPressed,
+              pressed && !isSubmitting && styles.loginButtonPressed,
+              isSubmitting && styles.loginButtonDisabled,
             ]}
-            onPress={handleLogin}
+            onPress={handleSubmit}
+            disabled={isSubmitting}
             accessibilityRole="button"
-            accessibilityLabel="Sign in"
+            accessibilityLabel={step === "signIn" ? "Sign in" : "Sign up"}
           >
-            <Text style={styles.loginButtonText}>Sign In</Text>
+            <Text style={styles.loginButtonText}>
+              {isSubmitting
+                ? step === "signIn"
+                  ? "Signing In..."
+                  : "Creating Account..."
+                : step === "signIn"
+                  ? "Sign In"
+                  : "Sign Up"}
+            </Text>
           </Pressable>
         </View>
+
+        <Pressable
+          style={styles.toggleButton}
+          onPress={() => setStep(step === "signIn" ? "signUp" : "signIn")}
+          accessibilityRole="button"
+          accessibilityLabel={
+            step === "signIn" ? "Switch to sign up" : "Switch to sign in"
+          }
+        >
+          <Text style={styles.toggleButtonText}>
+            {step === "signIn"
+              ? "Don't have an account? Sign Up"
+              : "Already have an account? Sign In"}
+          </Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -232,10 +291,23 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     transform: [{ scale: 0.98 }],
   },
+  loginButtonDisabled: {
+    opacity: 0.7,
+  },
   loginButtonText: {
     fontSize: 16,
     fontFamily: "PlusJakartaSans_700Bold",
     color: "#fff",
     letterSpacing: 0.5,
+  },
+  toggleButton: {
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toggleButtonText: {
+    fontSize: 14,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: PRIMARY,
   },
 });

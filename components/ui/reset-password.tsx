@@ -1,7 +1,10 @@
+import { useAuthActions } from "@convex-dev/auth/react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,18 +19,41 @@ const BG_DARK = "#101922";
 const CARD_BG = "#1a2632";
 const MUTED = "#9dabb9";
 
-export function ResetPasswordScreen() {
+interface ResetPasswordScreenProps {
+  initialEmail?: string;
+}
+
+export function ResetPasswordScreen({
+  initialEmail,
+}: ResetPasswordScreenProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail ?? "");
+  const [isLoading, setIsLoading] = useState(false);
+  const { signIn } = useAuthActions();
 
-  const handleReset = () => {
-    console.log("Reset password for email:", email);
-    router.push("/verify-reset-code");
+  const handleReset = async () => {
+    setIsLoading(true);
+    try {
+      const result = await signIn("password", {
+        email,
+        flow: "reset",
+      });
+      console.log("result", result);
+      router.push({
+        pathname: "/verify-reset-code",
+        params: { email },
+      });
+    } catch (error) {
+      console.error("Failed to reset password", error);
+      Alert.alert("Error", "Failed to reset password. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <View style={styles.topBar}>
         <Pressable
           style={styles.backBtn}
@@ -51,7 +77,8 @@ export function ResetPasswordScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.subtitle}>
-            Enter your email address and we'll send you a link to reset your password.
+            Enter your email address and we&apos;ll send you a link to reset
+            your password.
           </Text>
         </View>
 
@@ -78,13 +105,21 @@ export function ResetPasswordScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.resetButton,
-              pressed && styles.resetButtonPressed,
+              pressed && !isLoading && styles.resetButtonPressed,
+              isLoading && styles.resetButtonDisabled,
             ]}
             onPress={handleReset}
+            disabled={isLoading}
             accessibilityRole="button"
-            accessibilityLabel="Send reset link"
+            accessibilityLabel={
+              isLoading ? "Sending reset link" : "Send reset link"
+            }
           >
-            <Text style={styles.resetButtonText}>Send Reset Link</Text>
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.resetButtonText}>Send Reset Link</Text>
+            )}
           </Pressable>
         </View>
       </ScrollView>
@@ -191,6 +226,9 @@ const styles = StyleSheet.create({
   resetButtonPressed: {
     opacity: 0.9,
     transform: [{ scale: 0.98 }],
+  },
+  resetButtonDisabled: {
+    opacity: 0.7,
   },
   resetButtonText: {
     fontSize: 16,
