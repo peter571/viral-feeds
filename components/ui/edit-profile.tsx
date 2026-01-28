@@ -1,10 +1,12 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,6 +37,8 @@ export function EditProfileScreen() {
     currentUserId ? { userId: currentUserId } : "skip",
   );
   const updateProfile = useMutation(api.users.updateUserProfile);
+  const generateUploadUrl = useMutation(api.users.generateAvatarUploadUrl);
+  const getStorageUrlMutation = useMutation(api.users.getStorageUrlMutation);
 
   const [username, setUsername] = useState("");
   const [selectedGender, setSelectedGender] =
@@ -42,6 +46,7 @@ export function EditProfileScreen() {
   const [avatarUri, setAvatarUri] = useState(AVATAR_URI);
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -80,8 +85,68 @@ export function EditProfileScreen() {
     }
   };
 
-  const handleImagePicker = () => {
-    console.log("Open image picker");
+  const handleImagePicker = async () => {
+    try {
+      const { status } =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permission needed",
+          "Please grant permission to access your photos.",
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (result.canceled || !result.assets[0]) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      setIsUploading(true);
+
+      const uploadUrl = await generateUploadUrl();
+
+      const response = await fetch(asset.uri);
+      const blob = await response.blob();
+
+      const uploadResult = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": asset.mimeType || "image/jpeg" },
+        body: blob,
+      });
+
+      if (!uploadResult.ok) {
+        throw new Error("Upload failed");
+      }
+
+      const responseText = await uploadResult.text();
+      let storageId: string;
+
+      try {
+        const parsed = JSON.parse(responseText);
+        storageId = parsed.storageId || parsed;
+      } catch {
+        storageId = responseText;
+      }
+
+      const url = await getStorageUrlMutation({ storageId: storageId as any });
+
+      if (url) {
+        setAvatarUri(url);
+      }
+    } catch (error) {
+      console.error("Failed to upload image:", error);
+      Alert.alert("Error", "Failed to upload image. Please try again.");
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const formatDateInput = (text: string) => {
@@ -133,6 +198,7 @@ export function EditProfileScreen() {
           <Pressable
             style={styles.avatarWrapper}
             onPress={handleImagePicker}
+            disabled={isUploading}
             accessibilityRole="button"
             accessibilityLabel="Change profile picture"
           >
@@ -144,11 +210,17 @@ export function EditProfileScreen() {
             />
             <View style={styles.avatarEditOverlay}>
               <View style={styles.avatarEditIcon}>
-                <MaterialIcons name="camera-alt" size={24} color="#fff" />
+                {isUploading ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <MaterialIcons name="camera-alt" size={24} color="#fff" />
+                )}
               </View>
             </View>
           </Pressable>
-          <Text style={styles.avatarHint}>Tap to change photo</Text>
+          <Text style={styles.avatarHint}>
+            {isUploading ? "Uploading..." : "Tap to change photo"}
+          </Text>
         </View>
 
         <View style={styles.section}>

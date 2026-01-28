@@ -14,6 +14,7 @@ const config: ExpoConfig = {
     bundleIdentifier: "com.peter-koech.viral-feeds",
   },
   android: {
+    package: "com.peterkoech.viralfeeds",
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/images/android-icon-foreground.png",
