@@ -32,6 +32,15 @@ export const getCurrentUserId = query({
   },
 });
 
+export const getCurrentUserAuthed = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    return await ctx.db.get(userId);
+  },
+});
+
 export const updateUserProfile = mutation({
   args: {
     userId: v.id("users"),

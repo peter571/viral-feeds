@@ -2,7 +2,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import {
   Dimensions,
   Pressable,
@@ -73,7 +72,6 @@ const GRID_ITEMS = [
 export function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState<"polls" | "saved">("polls");
   const { width } = Dimensions.get("window");
   const maxW = Math.min(480, width);
   const contentWidth = maxW - 32;
@@ -157,64 +155,33 @@ export function ProfileScreen() {
         </View>
 
         <View style={styles.tabs}>
-          <Pressable
-            style={[styles.tab, activeTab === "polls" && styles.tabActive]}
-            onPress={() => setActiveTab("polls")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === "polls" && styles.tabTextActive,
-              ]}
-            >
-              My Polls
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.tab, activeTab === "saved" && styles.tabActive]}
-            onPress={() => setActiveTab("saved")}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === "saved" && styles.tabTextActive,
-              ]}
-            >
-              Saved
-            </Text>
+          <Pressable style={[styles.tab, styles.tabActive]}>
+            <Text style={[styles.tabText, styles.tabTextActive]}>My Polls</Text>
           </Pressable>
         </View>
 
-        {activeTab === "polls" && (
-          <View style={[styles.grid, { width: contentWidth, gap }]}>
-            {GRID_ITEMS.map((item, i) => (
-              <View
-                key={i}
-                style={[styles.gridItem, { width: cellSize, height: cellSize }]}
-              >
-                <Image
-                  source={{ uri: item.uri }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
+        <View style={[styles.grid, { width: contentWidth, gap }]}>
+          {GRID_ITEMS.map((item, i) => (
+            <View
+              key={i}
+              style={[styles.gridItem, { width: cellSize, height: cellSize }]}
+            >
+              <Image
+                source={{ uri: item.uri }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+              />
+              <View style={styles.progressTrack}>
+                <View
+                  style={[styles.progressFill, { width: `${item.pct}%` }]}
                 />
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[styles.progressFill, { width: `${item.pct}%` }]}
-                  />
-                </View>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{item.label}</Text>
-                </View>
               </View>
-            ))}
-          </View>
-        )}
-
-        {activeTab === "saved" && (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No saved polls yet</Text>
-          </View>
-        )}
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{item.label}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </ScrollView>
     </View>
   );

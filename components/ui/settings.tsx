@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useQuery } from "convex/react";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api } from "../../convex/_generated/api";
 import { SettingRow } from "./setting-row";
 
 const PRIMARY = "#137fec";
@@ -28,6 +30,9 @@ export function SettingsScreen() {
   const [darkMode, setDarkMode] = useState(true);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const version = Constants.expoConfig?.version ?? "1.0.0";
+  const currentUser = useQuery(api.users.getCurrentUserAuthed);
+
+  const email = (currentUser as any)?.email?.toString?.().trim?.() || "";
 
   const handleChangePassword = () => {
     setShowPasswordModal(true);
@@ -70,26 +75,18 @@ export function SettingsScreen() {
           <SettingRow
             icon="mail"
             title="Email"
-            subtitle="alex.major@example.com"
-            right={<MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />}
-            onPress={() => {}}
-          />
-          <SettingRow
-            icon="link"
-            title="Linked Socials"
+            subtitle={email}
             right={
-              <>
-                <Text style={styles.rowHint}>Apple, Google</Text>
-                <MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />
-              </>
+              <MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />
             }
             onPress={() => {}}
-            bordered
           />
           <SettingRow
             icon="lock"
             title="Change Password"
-            right={<MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />}
+            right={
+              <MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />
+            }
             onPress={handleChangePassword}
             bordered
           />
@@ -109,20 +106,6 @@ export function SettingsScreen() {
               />
             }
           />
-          <SettingRow
-            icon="dark-mode"
-            iconPrimary
-            title="Dark Mode"
-            right={
-              <Switch
-                value={darkMode}
-                onValueChange={setDarkMode}
-                trackColor={{ false: BORDER, true: PRIMARY }}
-                thumbColor="#fff"
-              />
-            }
-            bordered
-          />
         </View>
 
         <Text style={styles.sectionTitle}>LEGAL</Text>
@@ -131,14 +114,18 @@ export function SettingsScreen() {
             icon="policy"
             iconPrimary={false}
             title="Privacy Policy"
-            right={<MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />}
+            right={
+              <MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />
+            }
             onPress={() => {}}
           />
           <SettingRow
             icon="description"
             iconPrimary={false}
             title="Terms of Service"
-            right={<MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />}
+            right={
+              <MaterialIcons name="chevron-right" size={22} color={GRAY_ICON} />
+            }
             onPress={() => {}}
             bordered
           />
@@ -177,7 +164,8 @@ export function SettingsScreen() {
             </View>
             <Text style={styles.modalTitle}>Change Password</Text>
             <Text style={styles.modalMessage}>
-              A verification code will be sent to your email address. Do you want to continue?
+              A verification code will be sent to your email address. Do you
+              want to continue?
             </Text>
             <View style={styles.modalButtons}>
               <Pressable
