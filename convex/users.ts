@@ -1,3 +1,4 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
@@ -11,12 +12,33 @@ export const getCurrentUser = query({
   },
 });
 
+export const getUserProfile = query({
+  args: {
+    userId: v.id("users"),
+  },
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .first();
+    return profile;
+  },
+});
+
+export const getCurrentUserId = query({
+  args: {},
+  handler: async (ctx) => {
+    return getAuthUserId(ctx);
+  },
+});
+
 export const updateUserProfile = mutation({
   args: {
     userId: v.id("users"),
     displayName: v.optional(v.string()),
     avatarUrl: v.optional(v.string()),
-    bio: v.optional(v.string()),
+    gender: v.optional(v.string()),
+    dateOfBirth: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { userId, ...profileData } = args;

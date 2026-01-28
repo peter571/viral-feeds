@@ -1,8 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api } from "../../convex/_generated/api";
 
 const PRIMARY = "#2b6cee";
 const BG_DARK = "#101622";
@@ -26,10 +29,28 @@ type Gender = "male" | "female" | "other" | "prefer-not-to-say";
 export function EditProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [username, setUsername] = useState("@alex_major");
+  const currentUserId = useQuery(api.users.getCurrentUserId);
+  const profile = useQuery(
+    api.users.getUserProfile,
+    currentUserId ? { userId: currentUserId } : "skip",
+  );
+  const updateProfile = useMutation(api.users.updateUserProfile);
+
+  const [username, setUsername] = useState("");
   const [selectedGender, setSelectedGender] =
     useState<Gender>("prefer-not-to-say");
   const [avatarUri, setAvatarUri] = useState(AVATAR_URI);
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setUsername(profile.displayName || "");
+      setSelectedGender((profile.gender as Gender) || "prefer-not-to-say");
+      setAvatarUri(profile.avatarUrl || AVATAR_URI);
+      setDateOfBirth(profile.dateOfBirth || "");
+    }
+  }, [profile]);
 
   const genders: { value: Gender; label: string }[] = [
     { value: "male", label: "Male" },
@@ -38,12 +59,51 @@ export function EditProfileScreen() {
     { value: "prefer-not-to-say", label: "Prefer not to say" },
   ];
 
-  const handleSave = () => {
-    router.back();
+  const handleSave = async () => {
+    if (!currentUserId || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      await updateProfile({
+        userId: currentUserId,
+        displayName: username || undefined,
+        avatarUrl: avatarUri !== AVATAR_URI ? avatarUri : undefined,
+        gender:
+          selectedGender !== "prefer-not-to-say" ? selectedGender : undefined,
+        dateOfBirth: dateOfBirth || undefined,
+      });
+      router.back();
+    } catch (error) {
+      console.error("Failed to update profile:", error);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleImagePicker = () => {
     console.log("Open image picker");
+  };
+
+  const formatDateInput = (text: string) => {
+    const cleaned = text.replace(/\D/g, "");
+    const match = cleaned.match(/^(\d{0,2})(\d{0,2})(\d{0,4})$/);
+    if (!match) return text;
+
+    const month = match[1];
+    const day = match[2];
+    const year = match[3];
+
+    let formatted = "";
+    if (month) formatted += month;
+    if (day) formatted += `/${day}`;
+    if (year) formatted += `/${year}`;
+
+    return formatted;
+  };
+
+  const handleDateChange = (text: string) => {
+    const formatted = formatDateInput(text);
+    setDateOfBirth(formatted);
   };
 
   return (
@@ -110,6 +170,24 @@ export function EditProfileScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>DATE OF BIRTH</Text>
+          <View style={styles.card}>
+            <View style={styles.inputRow}>
+              <MaterialIcons name="calendar-today" size={22} color={PRIMARY} />
+              <TextInput
+                style={styles.input}
+                value={dateOfBirth}
+                onChangeText={handleDateChange}
+                placeholder="MM/DD/YYYY"
+                placeholderTextColor={MUTED}
+                keyboardType="numeric"
+                maxLength={10}
+              />
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>GENDER</Text>
           <View style={styles.card}>
             {genders.map((gender, index) => (
@@ -157,13 +235,18 @@ export function EditProfileScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.saveButton,
-              pressed && styles.saveButtonPressed,
+              (pressed || isSaving) && styles.saveButtonPressed,
             ]}
             onPress={handleSave}
+            disabled={isSaving}
             accessibilityRole="button"
             accessibilityLabel="Save changes"
           >
-            <Text style={styles.saveButtonText}>Save Changes</Text>
+            {isSaving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={styles.saveButtonText}>Save Changes</Text>
+            )}
           </Pressable>
         </View>
       </ScrollView>
