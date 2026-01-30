@@ -12,7 +12,7 @@ export const ResendOTPPasswordReset = Resend({
       },
     };
 
-    const alphabet = "0123456789";
+    const alphabet = "01234567";
     const length = 6;
     return generateRandomString(random, alphabet, length);
   },

@@ -1,50 +1,43 @@
-# Welcome to your Expo app 👋
+# Viral Feeds
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Mobile app for instant binary choices: tap A or B, see how you compare to everyone else, then move on. No posting, no explaining—just choose → see → next.
 
-## Get started
+## Tech stack
 
-1. Install dependencies
+- **Expo** (React Native) with **Expo Router** for file-based navigation
+- **Convex** for backend (realtime DB, auth, server functions)
+- **@convex-dev/auth** for email/OTP and password reset (Resend for emails)
+- **React Hook Form** + **Yup** for forms; **react-native-reanimated** + **gesture-handler** for UI
 
-   ```bash
-   npm install
-   ```
+## Project structure
 
-2. Start the app
+| Path             | Purpose                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `app/`           | Expo Router routes. Entry is `index` (onboarding), then `(tabs)` (feed + profile), plus auth/settings/modals.                        |
+| `components/ui/` | Screen-level UI: onboarding, feed, result, profile, settings, auth forms, etc. Logic lives here; routes in `app/` are thin wrappers. |
+| `convex/`        | Backend: schema, queries/mutations for choices and votes, auth config, Resend OTP actions.                                           |
 
-   ```bash
-   npx expo start
-   ```
+## Data model (Convex)
 
-In the output, you'll find options to open the app in a
+- **choices** — Binary polls: `optionA`, `optionB`, `category` (identity/lifestyle/taste/fun), vote counts, `isActive`.
+- **votes** — One row per vote; supports both authenticated users and anonymous (session/device).
+- **users** / **sessions** — From `@convex-dev/auth` (email, OAuth, sessions).
+- **userProfiles** — Display name, avatar, optional profile fields.
+- **userVoteStats** — Aggregated stats per user (total, majority/minority, by category).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Feed shows only **active** choices the user hasn’t voted on; voting is allowed without sign-up. After voting, user is sent to `result/[pollId]` for percentages and “majority/minority” feedback.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Environment
 
-## Get a fresh project
+- `EXPO_PUBLIC_CONVEX_URL` — Convex deployment URL (client).
+- Convex env vars for auth and Resend (see Convex dashboard / `.env`).
 
-When you're ready, run:
+## Commands
 
 ```bash
-npm run reset-project
+bun install
+npx convex dev    # Convex backend (separate terminal)
+bun start         # Expo (iOS/Android/Web)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+See `viral_feeds_prd.md` for product details and scope.
