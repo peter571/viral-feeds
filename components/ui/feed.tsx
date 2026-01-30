@@ -1,53 +1,122 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useState } from "react";
+import {
+  Dimensions,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 
 const PRIMARY = "#2b6cee";
 const BG_DARK = "#101622";
 const WHITE_10 = "rgba(255,255,255,0.1)";
 
+const CATEGORY_LABELS: Record<string, string> = {
+  identity: "IDENTITY",
+  lifestyle: "LIFESTYLE",
+  taste: "TASTE",
+  fun: "FUN",
+};
+
 interface FeedItemData {
-  id: string;
+  id: Id<"choices">;
   category: string;
   question: string;
-  pollId: string;
+  pollId: Id<"choices">;
+  optionA: string;
+  optionB: string;
 }
 
 interface FeedItemProps {
   item: FeedItemData;
   screenHeight: number;
   maxContentWidth: number;
+  currentUserId: Id<"users"> | null | undefined;
 }
 
-function FeedItem({ item, screenHeight, maxContentWidth }: FeedItemProps) {
-  const router = useRouter();
+function FeedItem({
+  item,
+  screenHeight,
+  maxContentWidth,
+  currentUserId,
+}: FeedItemProps) {
+  const recordVote = useMutation(api.votes.recordVote);
+  const [voting, setVoting] = useState(false);
+  const [selectedOption, setSelectedOption] = useState<"A" | "B" | null>(null);
+
+  const handleVote = async (votedOption: "A" | "B") => {
+    if (voting) return;
+    setSelectedOption(votedOption);
+    setVoting(true);
+    try {
+      await recordVote({
+        choiceId: item.pollId,
+        votedOption,
+        userId: currentUserId ?? undefined,
+      });
+    } catch {
+      setVoting(false);
+    }
+  };
 
   return (
-    <View style={[styles.itemContainer, { height: screenHeight, maxWidth: maxContentWidth }]}>
+    <View
+      style={[
+        styles.itemContainer,
+        { height: screenHeight, maxWidth: maxContentWidth },
+      ]}
+    >
       <View style={styles.card}>
         <View style={styles.pill}>
-          <Text style={styles.pillText}>{item.category}</Text>
+          <Text style={styles.pillText}>
+            {CATEGORY_LABELS[item.category] ?? item.category.toUpperCase()}
+          </Text>
         </View>
         <Text style={styles.question}>{item.question}</Text>
         <View style={styles.choices}>
           <Pressable
-            style={({ pressed }) => [styles.choiceYes, pressed && styles.choicePressed]}
-            onPress={() => router.push(`/result/${item.pollId}`)}
+            style={({ pressed }) => [
+              styles.choiceBase,
+              selectedOption === "A" && styles.choiceSelected,
+              pressed && styles.choicePressed,
+              voting && styles.choiceDisabled,
+            ]}
+            onPress={() => handleVote("A")}
+            disabled={voting}
             accessibilityRole="button"
-            accessibilityLabel="Vote Yes"
+            accessibilityLabel={`Vote ${item.optionA}`}
           >
-            <Text style={styles.choiceYesText}>YES</Text>
-            <MaterialIcons name="check-circle" size={28} color="rgba(255,255,255,0.7)" />
+            <Text style={styles.choiceText}>{item.optionA}</Text>
+            <MaterialIcons
+              name="check-circle"
+              size={28}
+              color="rgba(255,255,255,0.7)"
+            />
           </Pressable>
           <Pressable
-            style={({ pressed }) => [styles.choiceNo, pressed && styles.choicePressed]}
-            onPress={() => router.push(`/result/${item.pollId}`)}
+            style={({ pressed }) => [
+              styles.choiceBase,
+              selectedOption === "B" && styles.choiceSelected,
+              pressed && styles.choicePressed,
+              voting && styles.choiceDisabled,
+            ]}
+            onPress={() => handleVote("B")}
+            disabled={voting}
             accessibilityRole="button"
-            accessibilityLabel="Vote No"
+            accessibilityLabel={`Vote ${item.optionB}`}
           >
-            <Text style={styles.choiceNoText}>NO</Text>
-            <MaterialIcons name="cancel" size={28} color="rgba(255,255,255,0.7)" />
+            <Text style={styles.choiceText}>{item.optionB}</Text>
+            <MaterialIcons
+              name="cancel"
+              size={28}
+              color="rgba(255,255,255,0.7)"
+            />
           </Pressable>
         </View>
       </View>
@@ -55,41 +124,39 @@ function FeedItem({ item, screenHeight, maxContentWidth }: FeedItemProps) {
   );
 }
 
-const MOCK_FEED_DATA: FeedItemData[] = [
-  {
-    id: "1",
-    category: "FOOD & DINING",
-    question: "Is pineapple on pizza acceptable?",
-    pollId: "poll-1",
-  },
-  {
-    id: "2",
-    category: "LIFESTYLE",
-    question: "Morning person or night owl?",
-    pollId: "poll-2",
-  },
-  {
-    id: "3",
-    category: "TASTE",
-    question: "Coffee or tea?",
-    pollId: "poll-3",
-  },
-];
-
 export function FeedScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = Dimensions.get("window");
   const maxContentWidth = Math.min(480, width);
   const screenHeight = height - insets.top - insets.bottom;
 
+  const currentUserId = useQuery(api.users.getCurrentUserId);
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.choices.listFeedPage,
+    {},
+    { initialNumItems: 10 },
+  );
+
+  const feedData: FeedItemData[] = results;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       <View style={styles.gradientOrb1} pointerEvents="none" />
       <View style={styles.gradientOrb2} pointerEvents="none" />
       <FlatList
-        data={MOCK_FEED_DATA}
+        data={feedData}
         renderItem={({ item }) => (
-          <FeedItem item={item} screenHeight={screenHeight} maxContentWidth={maxContentWidth} />
+          <FeedItem
+            item={item}
+            screenHeight={screenHeight}
+            maxContentWidth={maxContentWidth}
+            currentUserId={currentUserId}
+          />
         )}
         keyExtractor={(item) => item.id}
         snapToInterval={screenHeight}
@@ -97,6 +164,8 @@ export function FeedScreen() {
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
+        onEndReached={() => status === "CanLoadMore" && loadMore(10)}
+        onEndReachedThreshold={0.5}
       />
     </View>
   );
@@ -163,21 +232,7 @@ const styles = StyleSheet.create({
     gap: 16,
     maxWidth: 400,
   },
-  choiceYes: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    height: 80,
-    paddingHorizontal: 32,
-    backgroundColor: PRIMARY,
-    borderRadius: 20,
-    shadowColor: PRIMARY,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  choiceNo: {
+  choiceBase: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -188,18 +243,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: WHITE_10,
   },
+  choiceSelected: {
+    backgroundColor: PRIMARY,
+    borderColor: PRIMARY,
+    shadowColor: PRIMARY,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
   choicePressed: {
     opacity: 0.9,
     transform: [{ scale: 0.98 }],
   },
-  choiceYesText: {
-    fontSize: 24,
-    fontFamily: "PlusJakartaSans_800ExtraBold",
-    color: "#fff",
-    letterSpacing: -0.5,
-    fontStyle: "italic",
+  choiceDisabled: {
+    opacity: 0.6,
   },
-  choiceNoText: {
+  choiceText: {
     fontSize: 24,
     fontFamily: "PlusJakartaSans_800ExtraBold",
     color: "#fff",

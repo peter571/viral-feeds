@@ -1,8 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useQuery } from "convex/react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 
 const PRIMARY = "#137fec";
 const BG_DARK = "#101922";
@@ -10,9 +12,61 @@ const BG_DARK = "#101922";
 export function ResultScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { pollId } = useLocalSearchParams<{ pollId?: string }>();
+  const choiceId =
+    typeof pollId === "string" ? (pollId as Id<"choices">) : undefined;
+
+  const results = useQuery(
+    api.votes.getChoiceResults,
+    choiceId ? { choiceId } : "skip",
+  );
+  const myVote = useQuery(
+    api.votes.getMyVoteForChoice,
+    choiceId ? { choiceId } : "skip",
+  );
+
+  const isLoading = !!choiceId && results === undefined;
+  const notFound = !choiceId || results === null;
+
+  const myPct =
+    results && myVote
+      ? myVote === "A"
+        ? results.percentageA
+        : results.percentageB
+      : null;
+  const otherPct =
+    results && myVote
+      ? myVote === "A"
+        ? results.percentageB
+        : results.percentageA
+      : null;
+  const myLabel =
+    results && myVote
+      ? myVote === "A"
+        ? results.optionA
+        : results.optionB
+      : null;
+  const otherLabel =
+    results && myVote
+      ? myVote === "A"
+        ? results.optionB
+        : results.optionA
+      : null;
+  const myVotesCount =
+    results && myVote ? (myVote === "A" ? results.votesA : results.votesB) : 0;
+  const isMajority = myPct !== null && myPct >= 50;
+  const isSplit = results && Math.abs(results.percentageA - 50) <= 5;
+  const questionText = results
+    ? `${results.optionA} or ${results.optionB}?`
+    : "";
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       <View style={styles.mobileContainer}>
         <View style={styles.topBar}>
           <Pressable
@@ -27,86 +81,110 @@ export function ResultScreen() {
           <View style={styles.iconButton} />
         </View>
 
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.headlineSection}>
-            <View style={styles.votedBadge}>
-              <MaterialIcons name="check-circle" size={16} color={PRIMARY} />
-              <Text style={styles.votedText}>VOTED</Text>
-            </View>
-            <Text style={styles.headline}>You are in the MAJORITY</Text>
-            <Text style={styles.subheadline}>Great minds think alike</Text>
+        {isLoading ? (
+          <View style={styles.centered}>
+            <Text style={styles.mutedText}>Loading…</Text>
           </View>
-
-          <View style={styles.gap} />
-
-          <View style={styles.statsGrid}>
-            <View style={styles.statCardPrimary}>
-              <View style={styles.statCardHeader}>
-                <Text style={styles.statCardLabelPrimary}>Your Vote: Option A</Text>
-                <MaterialIcons name="how-to-reg" size={24} color="#fff" />
-              </View>
-              <Text style={styles.statCardValuePrimary}>73%</Text>
-            </View>
-            <View style={styles.statCardSecondary}>
-              <View style={styles.statCardHeader}>
-                <Text style={styles.statCardLabelSecondary}>Option B</Text>
-              </View>
-              <Text style={styles.statCardValueSecondary}>27%</Text>
-            </View>
+        ) : notFound ? (
+          <View style={styles.centered}>
+            <Text style={styles.mutedText}>Poll not found</Text>
           </View>
-
-          <View style={styles.progressSection}>
-            <View style={styles.progressCard}>
-              <View style={styles.progressHeader}>
-                <View>
-                  <Text style={styles.progressLabel}>MAJORITY ALIGNMENT</Text>
-                  <Text style={styles.progressTitle}>Consensus Reached</Text>
+        ) : results ? (
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingBottom: 140 },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.headlineSection}>
+              <Text style={styles.questionText}>{questionText}</Text>
+              {myVote && (
+                <View style={styles.votedBadge}>
+                  <MaterialIcons
+                    name="check-circle"
+                    size={16}
+                    color={PRIMARY}
+                  />
+                  <Text style={styles.votedText}>VOTED</Text>
                 </View>
-                <Text style={styles.progressPercentage}>73%</Text>
-              </View>
-              <View style={styles.progressBarContainer}>
-                <View style={[styles.progressBarFill, { width: "73%" }]} />
-              </View>
-              <Text style={styles.progressFooter}>
-                You share this opinion with over 12,400 other voters.
+              )}
+              <Text style={styles.headline}>
+                {!myVote
+                  ? "Poll results"
+                  : isSplit
+                    ? "Split opinion"
+                    : isMajority
+                      ? "You are in the MAJORITY"
+                      : "You are in the MINORITY"}
               </Text>
             </View>
-          </View>
 
-          <View style={styles.imageSection}>
-            <View style={styles.imageCard}>
-              <Image
-                source={{
-                  uri: "https://lh3.googleusercontent.com/aida-public/AB6AXuBz1f_6e2sJflN865-tCHwrzZ7bI_Dc_5Bj73zHkG40OkCdKw2ljr3nABtqlcuLa5FXxSzR4Cvnps_KtWjuLM-f4e1kA3eoIOQNe2zEvlFEc14_vLiEOpIOX2YWM8EGTqW2ll9tVYbni6f5P9h_yMzLckUND5aa6T---y3uMkX4oaTP03tUuW22FBJVM_poBun5XTn2GxgR27P_rKZnG2OvX3Z5EFEKQawJmNG7qu-23pyoQ25L9SYIiwX2z9iroo91TvWCXKHgcsU",
-                }}
-                style={styles.image}
-                contentFit="cover"
-              />
-              <View style={styles.imageOverlay}>
-                <Text style={styles.imageText}>Compare more trending tech opinions</Text>
+            <View style={styles.gap} />
+
+            <View style={styles.statsGrid}>
+              <View style={styles.statCardPrimary}>
+                <View style={styles.statCardHeader}>
+                  <Text style={styles.statCardLabelPrimary} numberOfLines={1}>
+                    {myVote ? `Your vote: ${myLabel}` : results.optionA}
+                  </Text>
+                  {myVote && (
+                    <MaterialIcons name="how-to-reg" size={24} color="#fff" />
+                  )}
+                </View>
+                <Text style={styles.statCardValuePrimary}>
+                  {myVote ? `${myPct}%` : `${results.percentageA}%`}
+                </Text>
+              </View>
+              <View style={styles.statCardSecondary}>
+                <View style={styles.statCardHeader}>
+                  <Text style={styles.statCardLabelSecondary} numberOfLines={1}>
+                    {myVote ? otherLabel : results.optionB}
+                  </Text>
+                </View>
+                <Text style={styles.statCardValueSecondary}>
+                  {myVote ? `${otherPct}%` : `${results.percentageB}%`}
+                </Text>
               </View>
             </View>
-          </View>
-        </ScrollView>
 
-        <View style={[styles.bottomButtonContainer, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.nextButton,
-              pressed && styles.nextButtonPressed,
-            ]}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Next Choice"
-          >
-            <Text style={styles.nextButtonText}>More similar polls</Text>
-            <MaterialIcons name="arrow-forward" size={24} color="#fff" />
-          </Pressable>
-        </View>
+            <View style={styles.progressSection}>
+              <View style={styles.progressCard}>
+                <View style={styles.progressHeader}>
+                  <View>
+                    <Text style={styles.progressLabel}>MAJORITY ALIGNMENT</Text>
+                    <Text style={styles.progressTitle}>
+                      {results.percentageA >= 50
+                        ? results.optionA
+                        : results.optionB}
+                    </Text>
+                  </View>
+                  <Text style={styles.progressPercentage}>
+                    {Math.max(results.percentageA, results.percentageB)}%
+                  </Text>
+                </View>
+                <View style={styles.progressBarContainer}>
+                  <View
+                    style={[
+                      styles.progressBarFill,
+                      {
+                        width: `${Math.max(results.percentageA, results.percentageB)}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.progressFooter}>
+                  {results.totalVotes === 0
+                    ? "No votes yet."
+                    : myVote
+                      ? `You share this opinion with ${myVotesCount} other voter${myVotesCount === 1 ? "" : "s"}.`
+                      : `${results.totalVotes} total vote${results.totalVotes === 1 ? "" : "s"}.`}
+                </Text>
+              </View>
+            </View>
+          </ScrollView>
+        ) : null}
       </View>
     </View>
   );
@@ -118,6 +196,17 @@ const styles = StyleSheet.create({
     backgroundColor: BG_DARK,
     alignItems: "center",
     justifyContent: "center",
+  },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  mutedText: {
+    fontSize: 16,
+    fontFamily: "PlusJakartaSans_500Medium",
+    color: "#94a3b8",
   },
   mobileContainer: {
     flex: 1,
@@ -158,6 +247,13 @@ const styles = StyleSheet.create({
     paddingTop: 32,
     paddingHorizontal: 24,
     alignItems: "center",
+  },
+  questionText: {
+    fontSize: 18,
+    fontFamily: "PlusJakartaSans_600SemiBold",
+    color: "#94a3b8",
+    textAlign: "center",
+    marginBottom: 12,
   },
   votedBadge: {
     flexDirection: "row",
@@ -251,6 +347,7 @@ const styles = StyleSheet.create({
   progressSection: {
     marginTop: 32,
     paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   progressCard: {
     backgroundColor: "#1e293b",

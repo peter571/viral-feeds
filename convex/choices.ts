@@ -1,5 +1,51 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+
+const FEED_PAGE_SIZE = 10;
+const FEED_OVER_FETCH = 30;
+
+export const listFeedPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    const votedChoiceIds = new Set<Id<"choices">>();
+    if (userId) {
+      const votes = await ctx.db
+        .query("votes")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect();
+      votes.forEach((vote) => votedChoiceIds.add(vote.choiceId));
+    }
+
+    const result = await ctx.db
+      .query("choices")
+      .withIndex("by_active", (q) => q.eq("isActive", true))
+      .order("desc")
+      .paginate({
+        cursor: args.paginationOpts.cursor,
+        numItems: FEED_OVER_FETCH,
+      });
+
+    const unvoted = result.page.filter((c) => !votedChoiceIds.has(c._id));
+    const page = unvoted.slice(0, FEED_PAGE_SIZE).map((choice) => ({
+      id: choice._id,
+      category: choice.category,
+      question: `${choice.optionA} or ${choice.optionB}?`,
+      pollId: choice._id,
+      optionA: choice.optionA,
+      optionB: choice.optionB,
+    }));
+
+    return {
+      page,
+      continueCursor: result.continueCursor,
+      isDone: result.isDone,
+    };
+  },
+});
 
 export const getNextChoices = query({
   args: {
@@ -53,6 +99,7 @@ export const getChoicesByCategory = query({
 
 export const createChoice = mutation({
   args: {
+    question: v.string(),
     optionA: v.string(),
     optionB: v.string(),
     category: v.union(
@@ -64,6 +111,7 @@ export const createChoice = mutation({
   },
   handler: async (ctx, args) => {
     const choiceId = await ctx.db.insert("choices", {
+      question: args.question,
       optionA: args.optionA,
       optionB: args.optionB,
       category: args.category,

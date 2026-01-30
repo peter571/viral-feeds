@@ -1,4 +1,6 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 
 export const recordVote = mutation({
@@ -98,6 +100,21 @@ export const getChoiceResults = query({
   },
 });
 
+export const getMyVoteForChoice = query({
+  args: { choiceId: v.id("choices") },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const vote = await ctx.db
+      .query("votes")
+      .withIndex("by_user_choice", (q) =>
+        q.eq("userId", userId).eq("choiceId", args.choiceId),
+      )
+      .first();
+    return vote?.votedOption ?? null;
+  },
+});
+
 export const getUserVotes = query({
   args: {
     userId: v.id("users"),
@@ -109,5 +126,52 @@ export const getUserVotes = query({
       .collect();
 
     return votes;
+  },
+});
+
+function resultLabel(pct: number): string {
+  if (pct >= 70) return "MAJOR";
+  if (pct <= 30 && pct >= 15) return "MINORITY";
+  if (pct < 15) return "RARE";
+  if (pct >= 45 && pct <= 55) return "SPLIT";
+  return pct > 50 ? "MAJOR" : "MINORITY";
+}
+
+export const getVotedChoicesWithResults = query({
+  args: { userId: v.id("users") },
+  handler: async (ctx, args) => {
+    const votes = await ctx.db
+      .query("votes")
+      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .collect();
+    votes.sort((a, b) => b.createdAt - a.createdAt);
+
+    const items: {
+      choiceId: Id<"choices">;
+      optionA: string;
+      optionB: string;
+      votedOption: "A" | "B";
+      pct: number;
+      label: string;
+    }[] = [];
+
+    for (const vote of votes) {
+      const choice = await ctx.db.get(vote.choiceId);
+      if (!choice) continue;
+      const total = choice.totalVotes;
+      const pctA =
+        total === 0 ? 50 : Math.round((choice.votesForA / total) * 100);
+      const pct = vote.votedOption === "A" ? pctA : 100 - pctA;
+      items.push({
+        choiceId: vote.choiceId,
+        optionA: choice.optionA,
+        optionB: choice.optionB,
+        votedOption: vote.votedOption,
+        pct,
+        label: resultLabel(pct),
+      });
+    }
+
+    return items;
   },
 });

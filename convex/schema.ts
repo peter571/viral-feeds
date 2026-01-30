@@ -5,6 +5,7 @@ import { v } from "convex/values";
 export default defineSchema({
   ...authTables,
   choices: defineTable({
+    question: v.string(),
     optionA: v.string(),
     optionB: v.string(),
     category: v.union(
